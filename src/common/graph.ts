@@ -68,7 +68,7 @@ export function minCut<T>(graph: WeightedMatrixGraph<T>): WeightedGraphCutResult
 
 export type GraphEdge<T> = readonly [source: T, target: T];
 
-export function createUndirectedGraph<T>(edges: ReadonlyArray<GraphEdge<T>>): Graph<T> {
+export function createUndirectedGraph<T>(edges: Iterable<GraphEdge<T>>): Graph<T> {
   const graph = new Map<T, Set<T>>();
   for (const [source, target] of edges) {
     addEdge(graph, source, target);
@@ -77,7 +77,7 @@ export function createUndirectedGraph<T>(edges: ReadonlyArray<GraphEdge<T>>): Gr
   return graph;
 }
 
-export function createDirectedGraph<T>(edges: ReadonlyArray<GraphEdge<T>>): Graph<T> {
+export function createDirectedGraph<T>(edges: Iterable<GraphEdge<T>>): Graph<T> {
   const graph = new Map<T, Set<T>>();
   for (const [source, target] of edges) {
     addEdge(graph, source, target);
