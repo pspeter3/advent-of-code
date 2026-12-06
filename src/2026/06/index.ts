@@ -5,7 +5,6 @@ import {
   GridVector2DMap,
   GridVector2DSet,
   InfiniteGrid2DCodec,
-  MatrixGrid,
 } from "../../common/grid2d.ts";
 import { main } from "../../utils/host.ts";
 
