@@ -151,6 +151,10 @@ export class GridVector2D implements GridVector2DRecord {
     yield [CardinalDirection.West, this.west()];
     yield [DiagonalDirection.NorthWest, this.northWest()];
   }
+
+  toString(): string {
+    return `${this.q},${this.r}`;
+  }
 }
 
 const DELTAS: ReadonlyArray<GridVector2D> = [
