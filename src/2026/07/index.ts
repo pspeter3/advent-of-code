@@ -1,9 +1,4 @@
-import {
-  diagonalDirections,
-  GridVector2D,
-  GridVector2DMap,
-  InfiniteGrid2DCodec,
-} from "../../common/grid2d.ts";
+import { GridVector2D } from "../../common/grid2d.ts";
 import { main } from "../../utils/host.ts";
 
 interface AbstractInstruction<K extends string> {
