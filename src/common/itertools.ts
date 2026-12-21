@@ -7,6 +7,14 @@ export const sum = (iterable: Iterable<number>): number =>
   Iterator.from(iterable).reduce((total, value) => total + value, 0);
 
 /**
+ * Calculate the product for an iterable of numbers.
+ * @param iterable The iterable to product
+ * @returns The product
+ */
+export const product = (iterable: Iterable<number>): number =>
+  Iterator.from(iterable).reduce((total, value) => total * value, 1);
+
+/**
  * Calculate the max for an iterable of numbers.
  * @param iterable The iterable to max
  * @returns The max
