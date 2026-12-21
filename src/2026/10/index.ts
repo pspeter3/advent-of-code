@@ -14,6 +14,7 @@ class Maze {
   readonly robots: GridVector2DSet;
   readonly shelters: GridVector2DSet;
   readonly paths: GridVector2DSet;
+  readonly dist: GridVector2DMap<GridVector2DMap<number>>;
 
   constructor(chunk: string) {
     const matrix = new MatrixGrid(
@@ -52,6 +53,20 @@ class Maze {
     this.robots = robots;
     this.shelters = shelters;
     this.paths = paths;
+    const dist = new GridVector2DMap<GridVector2DMap<number>>(bounds);
+    for (const shelter of shelters) {
+      const frontier = new GridVector2DMap(bounds, [[shelter, 0]]);
+      for (const [curr, dist] of frontier) {
+        for (const n of curr
+          .neighbors()
+          .map(([_, n]) => n)
+          .filter((n) => this.includes(n) && !frontier.has(n))) {
+          frontier.set(n, dist + 1);
+        }
+      }
+      dist.set(shelter, frontier);
+    }
+    this.dist = dist;
   }
 
   includes(vector: GridVector2D): boolean {
@@ -63,26 +78,6 @@ class Maze {
 }
 
 type MazeList = ReadonlyArray<Maze>;
-
-function walkMaze(maze: Maze, robot: GridVector2D): GridVector2DMap<number> {
-  const frontier = new GridVector2DMap(maze.bounds, [[robot, 0]]);
-  for (const [curr, dist] of frontier) {
-    for (const n of curr
-      .neighbors()
-      .map(([_, n]) => n)
-      .filter((n) => maze.includes(n) && !frontier.has(n))) {
-      frontier.set(n, dist + 1);
-    }
-  }
-  const result = new GridVector2DMap(
-    maze.bounds,
-    maze.shelters
-      .values()
-      .filter((v) => frontier.has(v))
-      .map((v) => [v, frontier.get(v)!]),
-  );
-  return result;
-}
 
 function solve(maze: Maze): number {
   const toKey = (curr: GridVector2DSet): string =>
@@ -129,12 +124,13 @@ const part1 = (mazes: MazeList): number =>
   product(
     mazes.values().map((maze) =>
       sum(
-        maze.robots.values().map((robot) => {
-          const result = walkMaze(maze, robot);
-          if (result.size !== 1) {
-            throw new Error("Invalid robot");
+        maze.shelters.values().map((shelter) => {
+          const dist = maze.dist.get(shelter)!;
+          const robot = maze.robots.values().find((robot) => dist.has(robot));
+          if (robot === undefined) {
+            throw new Error("Could not find robot");
           }
-          return result.values().toArray()[0];
+          return dist.get(robot)!;
         }),
       ),
     ),
