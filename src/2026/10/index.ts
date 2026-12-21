@@ -1,4 +1,5 @@
 import {
+  cardinalDirections,
   GridVector2D,
   GridVector2DMap,
   GridVector2DSet,
@@ -8,64 +9,74 @@ import {
 import { product, sum } from "../../common/itertools.ts";
 import { main } from "../../utils/host.ts";
 
-interface Maze {
+class Maze {
   readonly bounds: GridBounds2D;
   readonly robots: GridVector2DSet;
   readonly shelters: GridVector2DSet;
   readonly paths: GridVector2DSet;
+
+  constructor(chunk: string) {
+    const matrix = new MatrixGrid(
+      chunk
+        .trim()
+        .split("\n")
+        .map((line) => line.split("")),
+    );
+    const { bounds } = matrix;
+    const robots = new GridVector2DSet(bounds);
+    const shelters = new GridVector2DSet(bounds);
+    const paths = new GridVector2DSet(bounds);
+    for (const [vector, char] of matrix) {
+      switch (char) {
+        case "@": {
+          robots.add(vector);
+          break;
+        }
+        case "S": {
+          shelters.add(vector);
+          break;
+        }
+        case ".": {
+          paths.add(vector);
+          break;
+        }
+        case "#": {
+          break;
+        }
+        default: {
+          throw new Error("Unknown symbol");
+        }
+      }
+    }
+    this.bounds = bounds;
+    this.robots = robots;
+    this.shelters = shelters;
+    this.paths = paths;
+  }
+
+  includes(vector: GridVector2D): boolean {
+    return (
+      this.bounds.includes(vector) &&
+      (this.robots.has(vector) || this.shelters.has(vector) || this.paths.has(vector))
+    );
+  }
 }
 
 type MazeList = ReadonlyArray<Maze>;
 
-function parseMaze(chunk: string): Maze {
-  const matrix = new MatrixGrid(
-    chunk
-      .trim()
-      .split("\n")
-      .map((line) => line.split("")),
-  );
-  const { bounds } = matrix;
-  const robots = new GridVector2DSet(bounds);
-  const shelters = new GridVector2DSet(bounds);
-  const paths = new GridVector2DSet(bounds);
-  for (const [vector, char] of matrix) {
-    switch (char) {
-      case "@": {
-        robots.add(vector);
-        break;
-      }
-      case "S": {
-        shelters.add(vector);
-        break;
-      }
-      case ".": {
-        paths.add(vector);
-        break;
-      }
-      case "#": {
-        break;
-      }
-      default: {
-        throw new Error("Unknown symbol");
-      }
-    }
-  }
-  return { bounds, robots, shelters, paths };
-}
-
-function walkMaze({ bounds, shelters, paths }: Maze, robot: GridVector2D): GridVector2DMap<number> {
-  const frontier = new GridVector2DMap(bounds, [[robot, 0]]);
+function walkMaze(maze: Maze, robot: GridVector2D): GridVector2DMap<number> {
+  const frontier = new GridVector2DMap(maze.bounds, [[robot, 0]]);
   for (const [curr, dist] of frontier) {
     for (const n of curr
       .neighbors()
       .map(([_, n]) => n)
-      .filter((n) => bounds.includes(n) && (paths.has(n) || shelters.has(n)) && !frontier.has(n))) {
+      .filter((n) => maze.includes(n) && !frontier.has(n))) {
       frontier.set(n, dist + 1);
     }
   }
   const result = new GridVector2DMap(
-    bounds,
-    shelters
+    maze.bounds,
+    maze.shelters
       .values()
       .filter((v) => frontier.has(v))
       .map((v) => [v, frontier.get(v)!]),
@@ -73,7 +84,46 @@ function walkMaze({ bounds, shelters, paths }: Maze, robot: GridVector2D): GridV
   return result;
 }
 
-const parse = (input: string): MazeList => input.trim().split("\n\n").map(parseMaze);
+function solve(maze: Maze): number {
+  const toKey = (curr: GridVector2DSet): string =>
+    JSON.stringify(
+      curr
+        .values()
+        .map((v) => maze.bounds.toId(v))
+        .toArray(),
+    );
+  const fromKey = (key: string): GridVector2DSet =>
+    new GridVector2DSet(
+      maze.bounds,
+      JSON.parse(key).map((value: number) => maze.bounds.fromId(value)),
+    );
+  const target = toKey(maze.shelters);
+  const frontier = new Map<string, number>([[toKey(maze.robots), 0]]);
+  for (const [key, dist] of frontier) {
+    if (key === target) {
+      return dist;
+    }
+    const curr = fromKey(key);
+    for (const d of cardinalDirections()) {
+      const next = new GridVector2DSet(maze.bounds);
+      for (const r of curr) {
+        const n = r.neighbor(d);
+        next.add(maze.includes(n) ? n : r);
+      }
+      const k = toKey(next);
+      if (!frontier.has(k)) {
+        frontier.set(k, dist + 1);
+      }
+    }
+  }
+  throw new Error("Invalid");
+}
+
+const parse = (input: string): MazeList =>
+  input
+    .trim()
+    .split("\n\n")
+    .map((chunk) => new Maze(chunk));
 
 const part1 = (mazes: MazeList): number =>
   product(
@@ -90,6 +140,6 @@ const part1 = (mazes: MazeList): number =>
     ),
   );
 
-const part2 = (mazes: MazeList): number => 0;
+const part2 = (mazes: MazeList): number => product(mazes.values().map(solve));
 
 await main(import.meta, parse, part1, part2);
