@@ -5,7 +5,7 @@ import {
   MatrixGrid,
   type GridBounds2D,
 } from "../../common/grid2d.ts";
-import { sum } from "../../common/itertools.ts";
+import { product, sum } from "../../common/itertools.ts";
 import { main } from "../../utils/host.ts";
 
 interface Maze {
@@ -76,9 +76,8 @@ function walkMaze({ bounds, shelters, paths }: Maze, robot: GridVector2D): GridV
 const parse = (input: string): MazeList => input.trim().split("\n\n").map(parseMaze);
 
 const part1 = (mazes: MazeList): number =>
-  mazes.values().reduce(
-    (total, maze) =>
-      total *
+  product(
+    mazes.values().map((maze) =>
       sum(
         maze.robots.values().map((robot) => {
           const result = walkMaze(maze, robot);
@@ -88,9 +87,9 @@ const part1 = (mazes: MazeList): number =>
           return result.values().toArray()[0];
         }),
       ),
-    1,
+    ),
   );
 
-const part2 = (_: unknown): number => 0;
+const part2 = (mazes: MazeList): number => 0;
 
 await main(import.meta, parse, part1, part2);
