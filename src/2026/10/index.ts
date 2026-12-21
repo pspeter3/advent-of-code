@@ -1,3 +1,4 @@
+import { Heap } from "heap-js";
 import {
   cardinalDirections,
   GridVector2D,
@@ -6,7 +7,7 @@ import {
   MatrixGrid,
   type GridBounds2D,
 } from "../../common/grid2d.ts";
-import { product, sum } from "../../common/itertools.ts";
+import { max, product, sum } from "../../common/itertools.ts";
 import { main } from "../../utils/host.ts";
 
 class Maze {
@@ -79,6 +80,12 @@ class Maze {
 
 type MazeList = ReadonlyArray<Maze>;
 
+interface State {
+  readonly key: string;
+  readonly robots: GridVector2DSet;
+  readonly total: number;
+}
+
 function solve(maze: Maze): number {
   const toKey = (curr: GridVector2DSet): string =>
     JSON.stringify(
@@ -87,27 +94,39 @@ function solve(maze: Maze): number {
         .map((v) => maze.bounds.toId(v))
         .toArray(),
     );
-  const fromKey = (key: string): GridVector2DSet =>
-    new GridVector2DSet(
-      maze.bounds,
-      JSON.parse(key).map((value: number) => maze.bounds.fromId(value)),
+  const offset = (robots: GridVector2DSet): number =>
+    max(
+      maze.shelters.values().map((shelter) => {
+        const dist = maze.dist.get(shelter)!;
+        const robot = robots.values().find((robot) => dist.has(robot));
+        if (robot === undefined) {
+          throw new Error("Could not find robot");
+        }
+        return dist.get(robot)!;
+      }),
     );
+  const source = toKey(maze.robots);
   const target = toKey(maze.shelters);
-  const frontier = new Map<string, number>([[toKey(maze.robots), 0]]);
-  for (const [key, dist] of frontier) {
+  const frontier = new Map<string, number>([[source, 0]]);
+  const queue = new Heap<State>((a, b) => a.total - b.total);
+  queue.init([{ key: source, robots: maze.robots, total: offset(maze.robots) }]);
+  for (const { key, robots } of queue) {
+    const cost = frontier.get(key)!;
     if (key === target) {
-      return dist;
+      return cost;
     }
-    const curr = fromKey(key);
     for (const d of cardinalDirections()) {
       const next = new GridVector2DSet(maze.bounds);
-      for (const r of curr) {
+      for (const r of robots) {
         const n = r.neighbor(d);
         next.add(maze.includes(n) ? n : r);
       }
       const k = toKey(next);
-      if (!frontier.has(k)) {
-        frontier.set(k, dist + 1);
+      const total = cost + 1 + offset(next);
+      if (!frontier.has(k) || total < frontier.get(k)!) {
+        const c = cost + 1;
+        frontier.set(k, c);
+        queue.push({ key: k, robots: next, total });
       }
     }
   }
