@@ -122,8 +122,9 @@ function solve(maze: Maze): number {
         next.add(maze.includes(n) ? n : r);
       }
       const k = toKey(next);
-      const total = cost + 1 + offset(next);
-      if (!frontier.has(k) || total < frontier.get(k)!) {
+      const base = cost + 1;
+      if (!frontier.has(k) || base < frontier.get(k)!) {
+        const total = cost + 1 + offset(next);
         const c = cost + 1;
         frontier.set(k, c);
         queue.push({ key: k, robots: next, total });
