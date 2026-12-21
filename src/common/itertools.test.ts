@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { enumerate, len, max, min, permutations, sum, zip } from "./itertools.ts";
+import { enumerate, len, max, min, permutations, product, sum, zip } from "./itertools.ts";
 
 describe("sum", () => {
   it("should calculate the sum of numbers", () => {
     assert.equal(sum([1, 2, 3]), 6);
+  });
+});
+
+describe("product", () => {
+  it("should calculate the product of numbers", () => {
+    assert.equal(product([1, 2, 3]), 6);
   });
 });
 
