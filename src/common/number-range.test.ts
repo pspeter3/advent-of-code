@@ -29,4 +29,35 @@ describe("NumberRange", () => {
   it("should support equals", () => {
     assert.equal(new NumberRange(1, 5).equals({ min: 1, max: 5 }), true);
   });
+
+  describe("merge", () => {
+    it("should handle empty lists", () => {
+      assert.deepEqual(NumberRange.merge([]), []);
+    });
+
+    it("should handle unsorted lists", () => {
+      const upper = new NumberRange(10, 20);
+      const lower = new NumberRange(0, 5);
+      assert.deepEqual(NumberRange.merge([upper, lower]), [lower, upper]);
+    });
+
+    it("should handle touching", () => {
+      assert.deepEqual(NumberRange.merge([new NumberRange(5, 10), new NumberRange(0, 5)]), [
+        new NumberRange(0, 10),
+      ]);
+    });
+
+    it("should handle covering", () => {
+      assert.deepEqual(NumberRange.merge([new NumberRange(0, 20), new NumberRange(0, 5)]), [
+        new NumberRange(0, 20),
+      ]);
+    });
+
+    it("should handle infinity", () => {
+      assert.deepEqual(
+        NumberRange.merge([new NumberRange(-Infinity, 0), new NumberRange(0, Infinity)]),
+        [new NumberRange(-Infinity, Infinity)],
+      );
+    });
+  });
 });
