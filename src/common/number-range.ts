@@ -24,6 +24,28 @@ export class NumberRange implements NumberRangeRecord, Iterable<number> {
     return new NumberRange(start, start + length);
   }
 
+  static merge(ranges: ReadonlyArray<NumberRange>): ReadonlyArray<NumberRange> {
+    const sorted = ranges.toSorted((a, b) => a.min - b.min);
+    const result: NumberRange[] = [];
+    let curr: NumberRange | null = null;
+    for (const next of sorted) {
+      if (curr === null) {
+        curr = next;
+        continue;
+      }
+      if (next.min <= curr.max) {
+        curr = new NumberRange(Math.min(curr.min, next.min), Math.max(curr.max, next.max));
+        continue;
+      }
+      result.push(curr);
+      curr = next;
+    }
+    if (curr !== null) {
+      result.push(curr);
+    }
+    return result;
+  }
+
   readonly min: number;
   readonly max: number;
 
