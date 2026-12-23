@@ -7,7 +7,6 @@ interface SolutionRow {
   readonly scalars: Map<string, number>;
   vector: GridVector2D;
 }
-type SolutionRowMap = ReadonlyMap<string, SolutionRow>;
 
 function parseLine(line: string): SolutionRow {
   let match = line.match(/^(\w+) is at (\d+),(\d+)$/);
