@@ -1,129 +1,103 @@
 import { GridVector2D } from "../../common/grid2d.ts";
 import { main } from "../../utils/host.ts";
 
-interface AbstractInstruction<K extends string> {
-  readonly kind: K;
-}
-
-interface LiteralInstruction extends AbstractInstruction<"lit"> {
-  readonly vector: GridVector2D;
-}
-
-interface OffsetIntruction extends AbstractInstruction<"off"> {
-  readonly id: string;
-  readonly delta: GridVector2D;
-}
-
-interface MidpointInstruction extends AbstractInstruction<"mid"> {
-  readonly a: string;
-  readonly b: string;
-}
-
-type LocationInstruction = LiteralInstruction | OffsetIntruction | MidpointInstruction;
-type LocationInstructionMap = ReadonlyMap<string, LocationInstruction>;
 type LocationMap = ReadonlyMap<string, GridVector2D>;
 
-function parseLine(line: string): readonly [string, LocationInstruction] {
+interface SolutionRow {
+  readonly scalars: Map<string, number>;
+  vector: GridVector2D;
+}
+
+function parseLine(line: string): SolutionRow {
   let match = line.match(/^(\w+) is at (\d+),(\d+)$/);
   if (match !== null) {
-    const id = match[1];
-    const instruction: LiteralInstruction = {
-      kind: "lit",
+    return {
+      scalars: new Map([[match[1], 1]]),
       vector: new GridVector2D(parseInt(match[2], 10), parseInt(match[3], 10)),
     };
-    return [id, instruction];
   }
   match = line.match(/^(\w+) is ([-+]\d+),([-+]\d+) from (\w+)$/);
   if (match !== null) {
-    const id = match[1];
-    const instruction: OffsetIntruction = {
-      kind: "off",
-      id: match[4],
-      delta: new GridVector2D(parseInt(match[2], 10), parseInt(match[3], 10)),
+    return {
+      scalars: new Map([
+        [match[1], 1],
+        [match[4], -1],
+      ]),
+      vector: new GridVector2D(parseInt(match[2], 10), parseInt(match[3], 10)),
     };
-    return [id, instruction];
   }
   match = line.match(/^(\w+) is between (\w+) and (\w+)$/);
   if (match !== null) {
-    const id = match[1];
-    const instruction: MidpointInstruction = {
-      kind: "mid",
-      a: match[2],
-      b: match[3],
+    return {
+      scalars: new Map([
+        [match[1], 2],
+        [match[2], -1],
+        [match[3], -1],
+      ]),
+      vector: GridVector2D.ORIGIN,
     };
-    return [id, instruction];
   }
   throw new Error(`Invalid line: ${line}`);
 }
 
-function evaluate(
-  map: LocationInstructionMap,
-  curr: Map<string, GridVector2D | null>,
-  id: string,
-): GridVector2D | null {
-  if (curr.has(id)) {
-    return curr.get(id)!;
-  }
-  const instruction = map.get(id);
-  if (instruction === undefined) {
-    return null;
-  }
-  let result: GridVector2D | null = null;
-  switch (instruction.kind) {
-    case "lit": {
-      result = instruction.vector;
-      break;
+interface SolutionRow {
+  readonly scalars: Map<string, number>;
+  vector: GridVector2D;
+}
+
+function solve(rows: Iterable<SolutionRow>): LocationMap {
+  const owners = new Map<string, SolutionRow>();
+  const removeId = (row: SolutionRow, id: string, ownerRow: SolutionRow): void => {
+    const c = row.scalars.get(id)!;
+    const p = ownerRow.scalars.get(id)!;
+    const ids = new Set(row.scalars.keys()).union(new Set(ownerRow.scalars.keys()));
+    for (const i of ids) {
+      const a = row.scalars.get(i) ?? 0;
+      const b = ownerRow.scalars.get(i) ?? 0;
+      const value = a * p - b * c;
+      if (value !== 0) {
+        row.scalars.set(i, value);
+      } else {
+        row.scalars.delete(i);
+      }
     }
-    case "off": {
-      result = evaluate(map, curr, instruction.id)?.add(instruction.delta) ?? null;
-      break;
+    row.vector = row.vector.scale(p).add(ownerRow.vector.scale(-c));
+  };
+  for (const row of rows) {
+    const ids = new Set(row.scalars.keys());
+    for (const id of ids) {
+      const ownerRow = owners.get(id);
+      if (ownerRow !== undefined) {
+        removeId(row, id, ownerRow);
+      }
     }
-    case "mid": {
-      const a = evaluate(map, curr, instruction.a);
-      const b = evaluate(map, curr, instruction.b);
-      result =
-        a !== null && b !== null
-          ? new GridVector2D(Math.floor((a.q + b.q) / 2), Math.floor((a.r + b.r) / 2))
-          : null;
-      break;
+    const pivot = row.scalars.keys().toArray()[0];
+    if (pivot === undefined) {
+      throw new Error("Could not find pivot");
+    }
+    for (const r of owners.values()) {
+      if (r.scalars.has(pivot)) {
+        removeId(r, pivot, row);
+      }
+    }
+    owners.set(pivot, row);
+  }
+  const result = new Map<string, GridVector2D>();
+  for (const [owner, row] of owners) {
+    const values = row.scalars.values().toArray();
+    if (values.length === 1) {
+      const p = values[0];
+      result.set(owner, row.vector.scale(1 / p));
     }
   }
-  curr.set(id, result);
   return result;
 }
 
-const parse = (input: string): LocationMap => {
-  const map: ReadonlyMap<string, LocationInstruction> = new Map(
-    input.trim().split("\n").values().map(parseLine),
-  );
-  const curr = new Map<string, GridVector2D | null>();
-  for (const id of map.keys()) {
-    try {
-      evaluate(map, curr, id);
-    } catch (err) {
-      console.error(err);
-    }
-  }
-  return new Map(
-    curr.entries().filter(([_, vector]) => vector !== null) as Iterable<[string, GridVector2D]>,
-  );
-};
+const parse = (input: string): LocationMap =>
+  solve(input.trim().split("\n").values().map(parseLine));
 
 const part1 = (map: LocationMap): string => map.get("SHOVEL")!.toString();
 
-const part2 = (map: LocationMap): string => {
-  let qMin = Infinity,
-    qMax = -Infinity,
-    rMin = Infinity,
-    rMax = -Infinity;
-  for (const { q, r } of map.values()) {
-    qMin = Math.min(qMin, q);
-    qMax = Math.max(qMax, q);
-    rMin = Math.min(rMin, r);
-    rMax = Math.max(rMax, r);
-  }
-  console.log(qMin, qMax, rMin, rMax);
-  return "";
-};
+const part2 = (map: LocationMap): string | undefined => map.get("X")?.toString();
 
 await main(import.meta, parse, part1, part2);
