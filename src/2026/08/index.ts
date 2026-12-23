@@ -30,18 +30,23 @@ const parse = (input: string): PasswordParams =>
     ),
   );
 
-const part1 = ({ seed, start, length }: PasswordParams): string => {
-  let curr = seed;
-  const total = start + length;
-  let i = 0;
-  while (curr.length < total) {
-    const prefix = curr.slice(i, i + i + 1);
-    curr += Array.from(prefix).reverse().join("");
-    i++;
+const letterAt = (seed: string, position: number): string => {
+  const len = seed.length;
+  let p = position;
+  while (p > len) {
+    const n = Math.ceil((-1 + Math.sqrt(1 + 8 * (p - len))) / 2);
+    const end = len + (n * (n + 1)) / 2;
+    p = n + (end - p);
   }
-  return curr.slice(start - 1, total - 1);
+  return seed[p - 1];
 };
 
-const part2 = (_: unknown): number => 0;
+const solve = ({ seed, start, length }: PasswordParams): string =>
+  Array.from({ length }, (_, i) => letterAt(seed, start + i)).join("");
+
+const part1 = (params: PasswordParams): string => solve(params);
+
+const part2 = ({ seed, start, length }: PasswordParams): string =>
+  solve({ seed, start: start + 100000000000000, length });
 
 await main(import.meta, parse, part1, part2);
