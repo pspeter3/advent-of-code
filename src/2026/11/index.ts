@@ -1,6 +1,8 @@
 import z from "zod";
 import { main } from "../../utils/host.ts";
 import { IntSchema } from "../../utils/schemas.ts";
+import { NumberRange } from "../../common/number-range.ts";
+import { sum, zip } from "../../common/itertools.ts";
 
 const PATTERN = /^acc = (-?\d+|acc) ([+-]) (-?\d+|acc)( if acc ([><]) (-?\d+))?$/;
 
@@ -91,6 +93,35 @@ const part1 = (expressions: ExpressionList): number =>
     return sign * curr + base;
   }, 2026);
 
-const part2 = (_: unknown): number => 0;
+const part2 = (expressions: ExpressionList): number => {
+  let live: ReadonlyArray<NumberRange> = [new NumberRange(2026, 2027)];
+  for (const { sign, base, cond } of expressions.toReversed()) {
+    const condRanges: readonly [whenTrue: NumberRange, whenFalse: NumberRange] | null =
+      cond === null
+        ? null
+        : cond.op === ExpressionConditionOp.Gt
+          ? [new NumberRange(cond.value + 1, Infinity), new NumberRange(-Infinity, cond.value + 1)]
+          : [new NumberRange(-Infinity, cond.value), new NumberRange(cond.value, Infinity)];
+    let next: NumberRange[] = [];
+    for (const range of live) {
+      const inverted =
+        sign === 1
+          ? new NumberRange(range.min - base, range.max - base)
+          : new NumberRange(base - range.min + 1, base - range.max + 1);
+      if (condRanges === null) {
+        next.push(inverted);
+        continue;
+      }
+      for (const [a, b] of zip([inverted, range], condRanges)) {
+        const result = a.intersection(b);
+        if (result !== null) {
+          next.push(result);
+        }
+      }
+    }
+    live = NumberRange.merge(next);
+  }
+  return sum(live.values().map((range) => range.length));
+};
 
 await main(import.meta, parse, part1, part2);
