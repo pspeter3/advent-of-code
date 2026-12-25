@@ -194,6 +194,9 @@ export class GridBounds2D implements GridVector2DCodec, Iterable<GridVector2D> {
     return new GridBounds2D(min, max);
   }
 
+  static readonly EDGE_SCALE = 2;
+  static readonly TILE_SCALE = 1 / GridBounds2D.EDGE_SCALE;
+
   constructor(a: GridVector2DRecord, b: GridVector2DRecord) {
     this.min = new GridVector2D(Math.min(a.q, b.q), Math.min(a.r, b.r));
     this.max = new GridVector2D(Math.max(a.q, b.q), Math.max(a.r, b.r));
@@ -263,6 +266,30 @@ export class GridBounds2D implements GridVector2DCodec, Iterable<GridVector2D> {
 
   translate(delta: GridVector2DRecord): GridBounds2D {
     return new GridBounds2D(this.min.add(delta), this.max.add(delta));
+  }
+
+  toEdgeBounds(): GridBounds2D {
+    return new GridBounds2D(this.min.northWest(), this.max.scale(GridBounds2D.EDGE_SCALE));
+  }
+
+  *side(direction: CardinalDirection): Generator<GridVector2D> {
+    const d = ((direction + 1) % 4) as CardinalDirection;
+    for (let curr = this.#sideCorner(direction); this.includes(curr); curr = curr.neighbor(d)) {
+      yield curr;
+    }
+  }
+
+  #sideCorner(direction: CardinalDirection): GridVector2D {
+    switch (direction) {
+      case CardinalDirection.North:
+        return this.min;
+      case CardinalDirection.East:
+        return new GridVector2D(this.max.q - 1, this.min.r);
+      case CardinalDirection.South:
+        return new GridVector2D(this.max.q - 1, this.max.r - 1);
+      case CardinalDirection.West:
+        return new GridVector2D(this.min.q, this.max.r - 1);
+    }
   }
 }
 
